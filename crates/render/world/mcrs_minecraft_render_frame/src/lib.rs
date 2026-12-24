@@ -13,7 +13,7 @@ mod world_frame_view;
 mod world_light;
 mod world_pass;
 
-pub use camera_origin::{CameraOrigin, clip_from_relative};
+pub use camera_origin::{CameraOrigin, WorldScale, clip_from_relative};
 pub use descriptor::{common as pipeline_descriptor, descriptor};
 pub use light_tint::LightTint;
 pub use render_frame_plugin::RenderFramePlugin;

@@ -12,6 +12,18 @@ pub struct CameraOrigin {
     pub offset: Vec3,
 }
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, ExtractResource)]
+#[extract_app(RenderApp)]
+pub struct WorldScale {
+    pub blocks_per_unit: f32,
+}
+
+impl Default for WorldScale {
+    fn default() -> Self {
+        Self { blocks_per_unit: 1.0 }
+    }
+}
+
 impl CameraOrigin {
     pub fn of(eye: DVec3) -> Self {
         let section = (eye / SECTION_SIZE as f64).floor();

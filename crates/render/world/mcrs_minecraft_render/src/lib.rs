@@ -15,6 +15,6 @@ pub mod world_text_bindings;
 
 pub use pipeline::{TERRAIN_PIPELINES, Wireframe, terrain_slot};
 pub use show::{DepthDisplay, DepthSource};
-pub use terrain_plugin::TerrainPlugin;
+pub use terrain_plugin::{HybridMeshes, TerrainPlugin};
 pub use texture_side::texture_side;
 pub use views::{DebugView, DebugViews, SelectedView};

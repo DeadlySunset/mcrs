@@ -7,7 +7,7 @@ use bevy::shader::{Shader, load_shader_library};
 
 use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 
-use crate::camera_origin::CameraOrigin;
+use crate::camera_origin::{CameraOrigin, WorldScale};
 use crate::render_path::RenderPath;
 use crate::terrain_shade::TerrainShade;
 use crate::timestamps::PassTimestamps;
@@ -38,6 +38,8 @@ impl Plugin for RenderFramePlugin {
         }
 
         app.init_resource::<CameraOrigin>()
+            .init_resource::<WorldScale>()
+            .add_plugins(ExtractResourcePlugin::<WorldScale>::default())
             .init_resource::<TerrainShade>()
             .init_resource::<Brightness>()
             .init_resource::<ImprovedTransparency>()

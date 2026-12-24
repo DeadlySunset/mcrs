@@ -1,4 +1,4 @@
-use bevy::core_pipeline::core_3d::main_transparent_pass_3d;
+use bevy::core_pipeline::core_3d::{main_opaque_pass_3d, main_transparent_pass_3d};
 use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::ecs::schedule::{InternedSystemSet, ScheduleConfigs};
 use bevy::prelude::*;
@@ -31,6 +31,7 @@ impl WorldPass {
         )
             .chain()
             .in_set(Core3dSystems::MainPass)
+            .before(main_opaque_pass_3d)
             .before(main_transparent_pass_3d)
     }
 }

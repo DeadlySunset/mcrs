@@ -37,6 +37,9 @@ fn embed_shaders(app: &mut App) {
     bevy::asset::embedded_asset!(app, "shaders/core/present.wesl");
 }
 
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct HybridMeshes;
+
 pub struct TerrainPlugin {
     pub budget: Arc<Budget>,
     pub uploads: Uploads,
@@ -58,9 +61,18 @@ impl Plugin for TerrainPlugin {
             .init_resource::<SelectedView>()
             .add_plugins(ExtractResourcePlugin::<SelectedView>::default());
 
+        let hybrid = app.world().contains_resource::<HybridMeshes>();
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;
         };
+        if !hybrid {
+            render_app.add_systems(
+                Render,
+                pass::drop_unused_bins
+                    .run_if(pass::has_unused_bins)
+                    .in_set(RenderSystems::Prepare),
+            );
+        }
         render_app
             .init_resource::<pipeline::DeferredPipelines>()
             .configure_sets(Core3d, TerrainCullSystems.run_if(pipeline::frame_ready))
@@ -71,9 +83,6 @@ impl Plugin for TerrainPlugin {
             .add_systems(
                 Render,
                 (
-                    pass::drop_unused_bins
-                        .run_if(pass::has_unused_bins)
-                        .in_set(RenderSystems::Prepare),
                     pipeline::prepare_deferred_pipelines.in_set(RenderSystems::Prepare),
                     fit_deferred_frame
                         .in_set(DeferredFrameSystems)
@@ -103,6 +112,9 @@ impl Plugin for TerrainPlugin {
                         .run_if(pipeline::frame_ready),
                 ),
             );
+        if hybrid {
+            return;
+        }
         if let Err(error) = render_app.remove_systems_in_set(
             Core3d,
             main_opaque_pass_3d,
