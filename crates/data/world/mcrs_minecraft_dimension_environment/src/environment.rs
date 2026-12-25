@@ -129,10 +129,20 @@ impl PlainStack {
     }
 
     #[must_use]
+    pub fn base(&self) -> PlainValue {
+        self.base
+    }
+
+    #[must_use]
     pub fn evaluate(&self, ctx: &EnvironmentContext) -> PlainValue {
+        self.evaluate_from(self.base, ctx)
+    }
+
+    #[must_use]
+    pub fn evaluate_from(&self, base: PlainValue, ctx: &EnvironmentContext) -> PlainValue {
         self.tracks
             .iter()
-            .fold(self.base, |value, layer| {
+            .fold(base, |value, layer| {
                 layer.track.apply_plain(value, layer.ticks(ctx))
             })
             .sanitized(self.attribute.into())
@@ -155,7 +165,17 @@ impl PlainStack {
         current: &EnvironmentContext,
         partial: f32,
     ) -> PlainValue {
-        let now = self.evaluate(current);
+        self.frame_value_from(self.base, previous, current, partial)
+    }
+
+    pub fn frame_value_from(
+        &self,
+        base: PlainValue,
+        previous: &EnvironmentContext,
+        current: &EnvironmentContext,
+        partial: f32,
+    ) -> PlainValue {
+        let now = self.evaluate_from(base, current);
         if !self.is_dynamic() {
             return now;
         }
@@ -163,7 +183,7 @@ impl PlainStack {
             info(self.attribute.into()).kind,
             Interpolation::PartialTick,
             partial,
-            self.evaluate(previous),
+            self.evaluate_from(base, previous),
             now,
         )
     }

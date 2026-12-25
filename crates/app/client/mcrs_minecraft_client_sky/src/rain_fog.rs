@@ -52,6 +52,17 @@ impl CameraCell<'_> {
             .map_or(OPEN_SKY_LIGHT, |light| light & 0x0f)
     }
 
+    pub(crate) fn biome(&self, cell: BlockPos) -> Option<(u16, &BiomeFile)> {
+        let id = self.store.as_deref()?.biome_at(cell).ok()?;
+        let registry = self.registries.as_deref()?.registry::<BiomeFile>()?;
+        registry.get(Id::checked(id, registry.len())?).map(|biome| (id, biome))
+    }
+
+    pub(crate) fn biome_by_id(&self, id: u16) -> Option<&BiomeFile> {
+        let registry = self.registries.as_deref()?.registry::<BiomeFile>()?;
+        registry.get(Id::checked(id, registry.len())?)
+    }
+
     pub(crate) fn precipitation(&self, cell: BlockPos) -> Precipitation {
         let falls = self
             .store

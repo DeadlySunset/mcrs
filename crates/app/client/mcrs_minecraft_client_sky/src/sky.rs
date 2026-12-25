@@ -21,7 +21,7 @@ use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, EnvironmentContext, WeatherLevel,
 };
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
-use mcrs_minecraft_environment_attribute::MoonPhase;
+use mcrs_minecraft_environment_attribute::{ModifierMap, MoonPhase};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
 use crate::rain_fog::{CameraCell, RainFogFactor, rain_fog_target, step_rain_fog};
@@ -477,6 +477,9 @@ fn evaluate_sky(
     mut world_fog: ResMut<WorldFog>,
     textures: Option<Res<SkyTextures>>,
     mut history: Local<TickHistory>,
+    origin: Option<Res<CameraOrigin>>,
+    cell: CameraCell,
+    mut samples: Local<Vec<(u16, u32)>>,
 ) {
     let (tick, partial) = frame_clocks
         .fixed
@@ -485,7 +488,26 @@ fn evaluate_sky(
             (fixed.elapsed(), fixed.overstep_fraction())
         });
     history.follow(tick, &environment, &frame_clocks.clocks);
-    let values = environment.stacks.evaluate(&history.time(partial));
+    // Biomes on a 5x5 grid, 4 blocks apart, around the camera.
+    samples.clear();
+    if let Some(origin) = origin.as_deref() {
+        let eye = BlockPos::from(origin.eye());
+        for dz in -2..=2 {
+            for dx in -2..=2 {
+                if let Some((id, _)) = cell.biome(eye.offset(dx * 4, 0, dz * 4)) {
+                    match samples.iter_mut().find(|(seen, _)| *seen == id) {
+                        Some((_, count)) => *count += 1,
+                        None => samples.push((id, 1)),
+                    }
+                }
+            }
+        }
+    }
+    let biomes: Vec<(&ModifierMap, u32)> = samples
+        .iter()
+        .filter_map(|&(id, count)| cell.biome_by_id(id).map(|biome| (&biome.attributes, count)))
+        .collect();
+    let values = environment.stacks.evaluate_blended(&history.time(partial), &biomes);
     let weather =
         environment.weather(weather.map_or_else(WeatherLevel::default, |weather| **weather));
     let fog = FogParameters::from_inputs(

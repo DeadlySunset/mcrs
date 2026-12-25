@@ -4,7 +4,9 @@ use mcrs_minecraft_dimension::Skybox;
 use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, EnvironmentContext, PlainStack,
 };
-use mcrs_minecraft_environment_attribute::{PlainAttribute, PlainValue};
+use mcrs_minecraft_environment_attribute::{
+    Interpolation, ModifierMap, PlainAttribute, PlainValue, info,
+};
 
 use mcrs_minecraft_render::sky::SkyEffects;
 use mcrs_minecraft_render_layout::SkyUniform;
@@ -149,6 +151,44 @@ impl SkyStacks {
 
     pub(crate) fn evaluate(&self, time: &SkyTime) -> SkyValues {
         SkyValues::of(self.table(time))
+    }
+
+    /// The biome layer: each attribute's dimension base is modified by the biome's entry for it
+    /// before the timelines apply, the order the game uses (dimension, biome, timelines).
+    pub(crate) fn table_in(
+        &self,
+        time: &SkyTime,
+        biome: &ModifierMap,
+    ) -> [PlainValue; SKY_ATTRIBUTE_COUNT] {
+        let mut out = self.table(time);
+        for ((value, stack), attribute) in out.iter_mut().zip(&self.0).zip(SKY_ATTRIBUTES) {
+            if let Some(entry) = biome.get(attribute.into()) {
+                let base = entry.apply_plain(stack.base());
+                *value = stack.frame_value_from(base, &time.previous, &time.current, time.partial);
+            }
+        }
+        out
+    }
+
+    /// Spatial blending: the sky of every biome sampled around the camera, weighted by how many
+    /// samples fell in it, so the sky and the fog fade across a biome border.
+    pub(crate) fn evaluate_blended(&self, time: &SkyTime, biomes: &[(&ModifierMap, u32)]) -> SkyValues {
+        let mut blended: Option<([PlainValue; SKY_ATTRIBUTE_COUNT], u32)> = None;
+        for &(biome, weight) in biomes {
+            let table = self.table_in(time, biome);
+            blended = Some(match blended {
+                None => (table, weight),
+                Some((acc, total)) => {
+                    let t = weight as f32 / (total + weight) as f32;
+                    let mut mixed = acc;
+                    for ((value, next), attribute) in mixed.iter_mut().zip(table).zip(SKY_ATTRIBUTES) {
+                        *value = PlainValue::interpolate(info(attribute.into()).kind, Interpolation::PartialTick, t, *value, next);
+                    }
+                    (mixed, total + weight)
+                }
+            });
+        }
+        blended.map_or_else(|| self.evaluate(time), |(table, _)| SkyValues::of(table))
     }
 
     #[cfg(test)]
