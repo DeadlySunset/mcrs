@@ -55,6 +55,7 @@ impl GameData {
         additions
             .local_packs
             .extend(REPOSITORY_PACKS.map(str::to_owned));
+        additions.local_packs.extend(arguments.local_packs.iter().cloned());
         add_vanilla_worldgen(&mut additions)?;
         let extra = std::mem::take(&mut additions.declarations);
         let reports = Reports {
@@ -70,7 +71,7 @@ impl GameData {
             stack,
         } = load_packs(&packs, builder, additions)?;
         for diagnostic in diagnostics.iter() {
-            if diagnostic.level() != Level::Info {
+            if diagnostic.level() != Level::Info || std::env::var_os("PREVIEW_ALL_DIAGNOSTICS").is_some() {
                 eprintln!("{diagnostic}");
             }
         }
@@ -90,7 +91,7 @@ impl GameData {
             eprintln!("a worldgen table is missing: {missing:?}");
         }
 
-        let entry = bake(preset_dimensions(&registries)?, &registries)
+        let entry = bake(preset_dimensions(&registries, arguments.preset.as_ref())?, &registries)
             .map_err(anyhow::Error::msg)?
             .into_iter()
             .find(|(key, _)| *key.location() == arguments.dimension)
@@ -142,15 +143,19 @@ impl GameData {
     }
 }
 
-fn preset_dimensions(registries: &Registries) -> anyhow::Result<&Dimensions> {
+fn preset_dimensions<'a>(
+    registries: &'a Registries,
+    preset: Option<&ResourceLocationBuf>,
+) -> anyhow::Result<&'a Dimensions> {
     let presets = registries
         .registry::<WorldPreset>()
         .context("the registries hold no world presets")?;
+    let name = preset.map_or_else(|| NORMAL.location().to_string(), ToString::to_string);
     presets
-        .by_name(NORMAL.location())
-        .and_then(|id| presets.get(id))
-        .map(|preset| &preset.dimensions)
-        .with_context(|| format!("no world preset {}", NORMAL.location()))
+        .iter()
+        .find(|(_, key, _)| key.to_string() == name)
+        .map(|(_, _, preset)| &preset.dimensions)
+        .with_context(|| format!("no world preset {name}"))
 }
 
 fn block_definitions(assets: &Path) -> anyhow::Result<definition::BlockDefinitions> {

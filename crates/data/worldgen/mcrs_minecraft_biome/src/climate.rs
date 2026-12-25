@@ -1093,6 +1093,10 @@ impl<T> ParameterList<T> {
         }))
     }
 
+    pub fn points(&self) -> impl Iterator<Item = &(ParameterPoint, T)> {
+        self.values.iter()
+    }
+
     pub fn values(&self) -> impl Iterator<Item = &T> {
         self.values.iter().map(|(_, value)| value)
     }

@@ -1,6 +1,8 @@
 /target
 /target-*/
 /screenshots
+# ALIS links its own data pack here at launch (kept in the ALIS repository).
+/assets/mcrs/datapacks/alis
 .DS_Store
 .idea/
 

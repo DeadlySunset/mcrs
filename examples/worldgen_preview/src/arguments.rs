@@ -7,7 +7,8 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::ColumnPos;
 
 pub const USAGE: &str = "usage: mcrs_minecraft_worldgen_preview \
-    --assets <dir> --vanilla <dir> [--pack <dir>]... --seed <n> [--dimension <id>] \
+    --assets <dir> --vanilla <dir> [--pack <dir>]... [--local-pack <name>]... [--preset <id>] \
+    --seed <n> [--dimension <id>] \
     --from <chunk x>,<chunk z> --to <chunk x>,<chunk z> [--out <dir> [--slice x=<n>|z=<n>]...] \
     [--world <dir>] [--climate <file> [--climate-step <blocks>]]\n\
     at least one of --out, --world and --climate";
@@ -22,6 +23,8 @@ pub struct Arguments {
     pub assets: PathBuf,
     pub vanilla: PathBuf,
     pub packs: Vec<PathBuf>,
+    pub local_packs: Vec<String>,
+    pub preset: Option<ResourceLocationBuf>,
     pub seed: u64,
     pub dimension: ResourceLocationBuf,
     pub from: ColumnPos,
@@ -38,6 +41,8 @@ impl Arguments {
         let mut assets = None;
         let mut vanilla = None;
         let mut packs = Vec::new();
+        let mut local_packs = Vec::new();
+        let mut preset = None;
         let mut seed = None;
         let mut dimension = None;
         let mut from = None;
@@ -58,6 +63,8 @@ impl Arguments {
                 "--assets" => assets = Some(PathBuf::from(&value)),
                 "--vanilla" => vanilla = Some(PathBuf::from(&value)),
                 "--pack" => packs.push(PathBuf::from(&value)),
+                "--local-pack" => local_packs.push(text()),
+                "--preset" => preset = Some(ResourceLocationBuf::read(&text())?),
                 "--seed" => seed = Some(parse_seed(&text())?),
                 "--dimension" => dimension = Some(ResourceLocationBuf::read(&text())?),
                 "--from" => from = Some(parse_chunk(&text())?),
@@ -82,6 +89,8 @@ impl Arguments {
             assets: assets.context(USAGE)?,
             vanilla: vanilla.context(USAGE)?,
             packs,
+            local_packs,
+            preset,
             seed: seed.context(USAGE)?,
             dimension: dimension.unwrap_or_else(|| OVERWORLD.location().into()),
             from: ColumnPos::new(from.x.min(to.x), from.z.min(to.z)),

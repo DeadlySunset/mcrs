@@ -151,6 +151,13 @@ impl PackSource for DirectoryPacks {
             let kind = entry
                 .file_type()
                 .map_err(|error| ReadError::new(directory, error))?;
+            let kind = if kind.is_symlink() {
+                std::fs::metadata(entry.path())
+                    .map(|target| target.file_type())
+                    .unwrap_or(kind)
+            } else {
+                kind
+            };
             if let Ok(name) = entry.file_name().into_string()
                 && !(packs_root && self.standard_names.contains(&name))
             {
